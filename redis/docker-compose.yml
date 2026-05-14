@@ -1,0 +1,49 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis-dev
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - redis-net
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    container_name: redis-api
+    ports:
+      - "8001:8000"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_TTL_SECONDS: 30
+      RATE_LIMIT_MAX: 10
+      RATE_LIMIT_WINDOW_SECONDS: 60
+    depends_on:
+      - redis
+    networks:
+      - redis-net
+    restart: unless-stopped
+
+  worker:
+    build: ./worker
+    container_name: redis-worker
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      QUEUE_NAME: fila:pedidos
+    depends_on:
+      - redis
+    networks:
+      - redis-net
+    restart: unless-stopped
+
+networks:
+  redis-net:
+    driver: bridge
+
+volumes:
+  redis-data:
